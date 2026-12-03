@@ -66,7 +66,7 @@
 - **不做前端框架与构建链**：`public/` 是原生 JS，直接由 Express 静态托管。
 - **不做 ANN 索引**：几千到几万片段用暴力余弦，够快且可解释。
 
-> 这些边界是有意为之，不是未完成：每一项的替代路径都写在第 10、12 节。
+> 这些边界是有意为之，不是未完成：每一项的替代路径都写在第 11、13 节。
 
 ---
 
@@ -126,9 +126,95 @@ npm run serve -- --retriever bailian    # 云端百炼知识库 → 同一端口
 
 ---
 
-## 5. 架构说明
+## 5. 目录结构
 
-### 5.1 分层与模块职责
+```
+code-mem/
+├── src/                          55 个 TS 文件，约 7500 行
+│   ├── cli.ts                    命令行入口：ingest / ask / chat / sessions / serve / stats / eval / compare / memory / mcp
+│   ├── config.ts                 环境变量解析与校验（非法配置直接报错）
+│   ├── runtime.ts                装配：配置 → 模型 → 索引 → 检索器 → 问答服务 → 助理
+│   ├── types.ts                  全流程共享的领域类型
+│   ├── parse/                    md / txt / html / pdf / docx，统一产出「文本块 + 定位」
+│   │   ├── index.ts              按扩展名分发
+│   │   ├── common.ts             块类型与清洗工具
+│   │   ├── markdown.ts           标题栈与代码围栏
+│   │   ├── text.ts               行号定位
+│   │   ├── html.ts               表格保留、噪声清理
+│   │   ├── pdf.ts                分页；扫描件抽不出文字时告警
+│   │   └── docx.ts               Word 复用 HTML 解析器
+│   ├── ingest/
+│   │   ├── chunker.ts            按章节 + 页分组，句子级滑窗 + 重叠
+│   │   └── indexer.ts            增量入库流水线（文档 / 片段 / 请求三层复用）
+│   ├── llm/
+│   │   ├── client.ts             OpenAI 兼容客户端
+│   │   ├── embedder.ts           向量化（含离线 mock 实现）
+│   │   └── chat.ts               生成（含离线 mock 实现）
+│   ├── store/vector-index.ts     本地向量库：manifest + chunks.jsonl + vectors.f32
+│   ├── retrieve/
+│   │   ├── types.ts              Retriever 接口与检索结果类型
+│   │   ├── bm25.ts               BM25 + 中文分词
+│   │   ├── fusion.ts             RRF 融合
+│   │   ├── rerank.ts             LLM 重排（可选）
+│   │   ├── local-retriever.ts    本地检索器：向量 + BM25
+│   │   ├── bailian-retriever.ts  百炼云端知识库（对照用）
+│   │   └── index.ts              按配置选择后端
+│   ├── answer/
+│   │   ├── prompt.ts             单轮问答提示词（编号由程序写入）
+│   │   ├── citations.ts          引用解析、校验、重编号、映射
+│   │   └── answerer.ts           单轮问答服务（流式 + 非流式）
+│   ├── memory/
+│   │   ├── types.ts              会话 / 消息 / 记忆条目类型
+│   │   ├── session-store.ts      会话持久化（一个会话一个 JSON）
+│   │   ├── memory-index.ts       记忆向量库（复用 VectorIndex）
+│   │   └── compressor.ts         超预算时把旧消息压成滚动摘要
+│   ├── agent/
+│   │   ├── agent-context.ts      摘要 + 记忆 + 资料统一编号，组装上下文
+│   │   ├── agent.ts              个人助理：压缩 → 召回 → 生成 → 引用 → 写回
+│   │   └── tool-loop.ts          模型 → 工具 → 模型的调用循环（轮数与长度护栏）
+│   ├── mcp/
+│   │   ├── protocol.ts           MCP 协议类型与 JSON-RPC 消息
+│   │   ├── transport.ts          stdio / inprocess 两种传输
+│   │   ├── client.ts             握手、动态发现、工具与资源调用
+│   │   └── registry.ts           多服务器聚合、命名空间、失败隔离
+│   ├── tools/
+│   │   ├── types.ts              defineTool：宿主工具的定义形状
+│   │   ├── validate.ts           JSON Schema 参数校验（错误可回传模型）
+│   │   ├── builtin.ts            内置工具：读文件 / 列笔记 / 写笔记
+│   │   └── toolbox.ts            宿主工具与 MCP 工具合并、校验后分发
+│   ├── skills/
+│   │   ├── types.ts              技能定义（检索开关、工具白名单、正文）
+│   │   ├── loader.ts             skills/*.md 的 frontmatter 解析与加载
+│   │   ├── router.ts             意图路由（关键词 / LLM）
+│   │   ├── rewrite.ts            查询重写与扩展
+│   │   └── note.ts               笔记标题提取（含启发式兜底）
+│   ├── server/app.ts             Express 路由 + SSE（/api/ask、/api/chat/stream 等）
+│   └── util/                     日志、文本、异步、文件、哈希、分词、JSON
+├── skills/                       技能包（md + frontmatter）：retrieval-qa / web-search / ai-agent
+├── mcp-servers/
+│   ├── demo-tools.ts             内置演示 MCP 服务器（3 个工具 + 文档数据源）
+│   └── deepseek-scout-node.ts    DeepSeek 搜索与抓取的 Node 版 MCP 服务器
+├── mcp.json                      MCP 服务器配置（密钥用 ${VAR} 引用，不写明文）
+├── public/                       网页（原生 JS，无构建）：index.html / app.js / style.css
+├── data/
+│   ├── docs/                     知识库文档（17 篇 NLP / Transformer 笔记，入库 87 段）
+│   └── eval/questions.json       小评测集（9 题，带期望关键词）
+├── tests/                        16 个测试文件 + 1 个夹具模块（112 个用例）
+│   └── helpers/pdf.ts            现场构造两页 PDF，不把二进制塞进仓库
+├── README.md                     本文
+├── package.json                  npm 脚本与依赖（Node ≥ 24）
+├── tsconfig.json                 类型检查配置（npm run typecheck）
+├── .env.example                  环境变量模板（复制成 .env 后填 Key）
+└── .gitignore                    排除 .env、索引、会话、npm 缓存
+```
+
+运行时生成、不入库：`.rag-index/`（向量索引）、`.agent-sessions/`（会话与记忆）、`.npm-cache/`（受限环境的 npm 缓存）、`data/eval/report.json`（`npm run compare` 的输出）。
+
+---
+
+## 6. 架构说明
+
+### 6.1 分层与模块职责
 
 | 层 | 模块 | 职责 |
 | --- | --- | --- |
@@ -144,7 +230,7 @@ npm run serve -- --retriever bailian    # 云端百炼知识库 → 同一端口
 | 技能 | `skills/` | frontmatter 解析、意图路由（关键词 / LLM）、查询改写与扩展 |
 | 横切 | `util/` | 日志、文本、异步、文件、分词、JSON |
 
-### 5.2 入库链路
+### 6.2 入库链路
 
 ```
 data/docs/*.{md,txt,html,pdf,docx}
@@ -161,7 +247,7 @@ data/docs/*.{md,txt,html,pdf,docx}
 
 增量复用分三层：文件 sha1 未变则整篇跳过；片段文本哈希已存在则复用旧向量；同一批待向量化文本先去重。`manifest.chunkerVersion` 记录切块算法版本，改算法也会触发重建。
 
-### 5.3 单轮问答链路
+### 6.3 单轮问答链路
 
 ```
 提问 ─┬→ 向量召回 top30 ─┐
@@ -180,7 +266,7 @@ data/docs/*.{md,txt,html,pdf,docx}
                   AnswerResult { answer, references[], retrieved[], warnings[] }
 ```
 
-### 5.4 多轮助理链路
+### 6.4 多轮助理链路
 
 ```
 提问
@@ -195,7 +281,7 @@ data/docs/*.{md,txt,html,pdf,docx}
  └─ 写回会话；本轮同时写入记忆库，等它被压缩出窗口后即可被检索
 ```
 
-### 5.5 关键接口与扩展点
+### 6.5 关键接口与扩展点
 
 | 扩展点 | 位置 | 改动方式 |
 | --- | --- | --- |
@@ -208,7 +294,7 @@ data/docs/*.{md,txt,html,pdf,docx}
 
 ---
 
-## 6. 关键设计决策
+## 7. 关键设计决策
 
 | 决策 | 理由 | 代价 / 风险 |
 | --- | --- | --- |
@@ -224,7 +310,7 @@ data/docs/*.{md,txt,html,pdf,docx}
 
 ---
 
-## 7. 配置说明（要点）
+## 8. 配置说明（要点）
 
 完整变量见 `.env.example`；这里只列交接时最需要注意的项。
 
@@ -245,9 +331,9 @@ data/docs/*.{md,txt,html,pdf,docx}
 
 ---
 
-## 8. 质量保障
+## 9. 质量保障
 
-### 8.1 测试
+### 9.1 测试
 
 ```powershell
 npm test          # 112 个用例，node --test
@@ -276,11 +362,11 @@ npm run typecheck # tsc --noEmit
 - **PDF 夹具在代码里现场构造**（含正确的 xref 偏移），不把二进制文件塞进仓库。
 - **流式取消的 bug 用测试钉住**：`req.on('close')` 在请求体读完时就触发，会导致「200 + 空 body」；测试用一个响应 abort 信号的假检索器复现，换回错误写法会在 70ms 内失败。
 
-### 8.2 离线可测
+### 9.2 离线可测
 
 `RAG_PROVIDER=mock` 提供确定性的哈希向量与模板回答，不访问网络。自动化测试全部走 mock + `inprocess` 传输，因此在无网络、无 Key、受限沙箱下都能跑通。
 
-### 8.3 失败模式的显式处理
+### 9.3 失败模式的显式处理
 
 | 失败 | 行为 |
 | --- | --- |
@@ -294,7 +380,7 @@ npm run typecheck # tsc --noEmit
 
 ---
 
-## 9. 评测
+## 10. 评测
 
 两个命令回答两个不同的问题：
 
@@ -303,7 +389,7 @@ npm run typecheck # tsc --noEmit
 | `npm run compare` | 自建链路 vs 云端知识库，**哪个更好** | 决定选哪个后端、评估「少维护一套索引」值不值 |
 | `npm run eval` | 改完东西**有没有退化** | 动过切块 / 检索 / 提示词之后 |
 
-### 9.1 对比：`npm run compare`
+### 10.1 对比：`npm run compare`
 
 每道题先问本地、再问云端，两边各自记录：top-1 文档、引用条数、召回段数、耗时、完整回答、告警；终端逐题打印两行对比，最后汇总三项指标，完整结果写进 `data/eval/report.json`（含逐题完整回答，用于人工比对）。
 
@@ -314,7 +400,7 @@ npm run compare
 
 > 本地那一路提问时要把问题向量化，所以这条路**会真实调用百炼 embedding**（按 token 计费）。
 
-### 9.2 回归：`npm run eval`
+### 10.2 回归：`npm run eval`
 
 读 `data/eval/questions.json`，逐题判断「期望关键词是否出现在召回结果里」，最后给三项：召回命中率、有引用比例、平均耗时。改完检索或切块跑一遍，就能看出是变好还是变差。
 
@@ -325,7 +411,7 @@ npm run eval -- --retriever bailian   # 云端知识库
 
 > `RAG_PROVIDER=mock` 时「有引用比例」必然 100%（模板回答固定带引用），这个指标只在接真实模型后才有意义；召回命中率在 mock 下仍有一定参考价值。
 
-### 9.3 三个汇总指标怎么读
+### 10.3 三个汇总指标怎么读
 
 **1）平均耗时：判断「换云端值不值这个延迟」**
 
@@ -355,9 +441,9 @@ top-1 命中同一篇文档：7/9（按文件名比对，忽略标题差异）
 
 9 = 评测集里的题目总数，7 = 其中「两个后端排第一的文档是同一篇」的题目个数。它只衡量一致性，不判断谁答得对。
 
-> 上面三段用的是示例输出，只说明格式与读法；本仓库最近一次实测的数字见 9.4。
+> 上面三段用的是示例输出，只说明格式与读法；本仓库最近一次实测的数字见 10.4。
 
-### 9.4 实测结果（17 篇课程笔记 / 87 段 / 9 个问题）
+### 10.4 实测结果（17 篇课程笔记 / 87 段 / 9 个问题）
 
 | 指标 | 本地自建 | 百炼云端知识库 |
 | --- | --- | --- |
@@ -369,7 +455,7 @@ top-1 命中同一篇文档：7/9（按文件名比对，忽略标题差异）
 
 入库成本：87 段、9 次请求、约 6.8k tokens、约 2 秒；第二次 `--force` 重建时向量全部复用，0 token。
 
-### 9.5 双后端对照的观察（样本小，不作结论）
+### 10.5 双后端对照的观察（样本小，不作结论）
 
 - **召回接近**：9 题里 8 题 top-1 命中同一篇，本地链路没有明显漏召回。
 - **定位精度本地更细**：本地能到「§ 小节 · 第 42–48 行」，云端只能表达「从 X 小节到 Y 小节」。
@@ -377,7 +463,7 @@ top-1 命中同一篇文档：7/9（按文件名比对，忽略标题差异）
 - **本地更快**：省掉一次云端往返，平均快 1 秒左右。
 - 云端另有 rerank、多租户、免运维，本表只覆盖「召回 + 引用」这一层。
 
-### 9.6 回答质量的抽样表现
+### 10.6 回答质量的抽样表现
 
 - 问「AURORA_DB_URL 的默认值是什么？」→ 回答「没有默认值」并引用原句，没有编造 5432。
 - 问「Aurora 的创始人是谁？」→ 回答「根据现有资料无法回答」，不编造。
@@ -385,7 +471,7 @@ top-1 命中同一篇文档：7/9（按文件名比对，忽略标题差异）
 
 ---
 
-## 10. 已知限制与风险
+## 11. 已知限制与风险
 
 | 限制 | 影响 | 缓解 / 后续 |
 | --- | --- | --- |
@@ -402,15 +488,15 @@ top-1 命中同一篇文档：7/9（按文件名比对，忽略标题差异）
 
 ---
 
-## 11. 交接要点
+## 12. 交接要点
 
-### 11.1 必须知道的三件事
+### 12.1 必须知道的三件事
 
 1. **`.env` 与 `mcp.json` 的边界**：`.env` 存真 Key 且不入库；`mcp.json` 被 git 跟踪，只能写 `${VAR}` 引用，不能写明文。
 2. **索引与向量模型强绑定**：改 `RAG_EMBED_MODEL` / `RAG_EMBED_DIM` 必须 `npm run ingest -- --force`；记忆库里的旧向量同样作废（清空 `.agent-sessions/_memory`）。
 3. **会话与记忆是两套存储**：删会话时现在会同步删它的记忆条目；历史遗留孤儿用 `npm run memory -- --prune-orphans` 清理，否则会永远检索不到却一直占向量。
 
-### 11.2 容易踩的运行时坑
+### 12.2 容易踩的运行时坑
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
@@ -420,7 +506,7 @@ top-1 命中同一篇文档：7/9（按文件名比对，忽略标题差异）
 | 端口被占用 | 7801 被其它进程占着 | `npm run serve -- --port 7802`，或 `netstat -ano \| findstr :7801` |
 | 换模型后检索结果变差 | 索引与当前模型维度不匹配 | 启动时会直接报错；按提示 `--force` 重建 |
 
-### 11.3 日常命令
+### 12.3 日常命令
 
 | 目的 | 命令 |
 | --- | --- |
@@ -435,7 +521,7 @@ top-1 命中同一篇文档：7/9（按文件名比对，忽略标题差异）
 
 ---
 
-## 12. 后续演进建议
+## 13. 后续演进建议
 
 按投入产出排序：
 
@@ -449,31 +535,7 @@ top-1 命中同一篇文档：7/9（按文件名比对，忽略标题差异）
 
 ---
 
-## 附录 A：目录职责速查
-
-```
-code-mem/
-├── src/
-│   ├── cli.ts / runtime.ts / config.ts      入口、装配、配置
-│   ├── parse/  ingest/                      解析、切块、增量入库
-│   ├── llm/  store/                         模型客户端、向量库
-│   ├── retrieve/  answer/                  检索与引用溯源
-│   ├── memory/  agent/                     会话记忆与助理编排
-│   ├── mcp/  tools/  skills/               MCP、宿主工具、技能包
-│   ├── server/  util/                      Express + SSE、横切工具
-├── skills/                                  3 个技能包（md）
-├── mcp-servers/                             内置 MCP 服务器（demo、deepseek-scout Node 版）
-├── public/                                  网页（原生 JS）
-├── data/docs/                               示例知识库（17 篇 / 87 段）
-├── data/eval/questions.json                 评测集（9 题）
-├── tests/                                   112 个用例
-├── mcp.json                                 MCP 配置（密钥用 ${VAR}）
-└── .env.example                             配置模板
-```
-
-运行时生成、均不入库：`.rag-index/`（向量索引）、`.agent-sessions/`（会话与记忆）。
-
-## 附录 B：术语
+## 附录 A：术语
 
 | 术语 | 含义 |
 | --- | --- |
