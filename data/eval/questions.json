@@ -1,0 +1,38 @@
+[
+  {
+    "question": "Q、K、V 三个向量分别代表什么？Query 是怎么和 Key 匹配的？",
+    "expect": ["Query", "Key"]
+  },
+  {
+    "question": "为什么 Transformer 需要位置编码？",
+    "expect": ["位置编码"]
+  },
+  {
+    "question": "KV Cache 为什么只缓存 K 和 V，不缓存 Q？",
+    "expect": ["KV Cache", "缓存"]
+  },
+  {
+    "question": "多头注意力相比单头注意力有什么好处？",
+    "expect": ["多头"]
+  },
+  {
+    "question": "残差连接解决了什么问题？",
+    "expect": ["残差", "梯度消失"]
+  },
+  {
+    "question": "Prompt Cache 和 KV Cache 有什么区别？",
+    "expect": ["PromptCache", "Prompt Cache"]
+  },
+  {
+    "question": "LSTM 相比 RNN 解决了什么问题？",
+    "expect": ["LSTM"]
+  },
+  {
+    "question": "N-gram 语言模型有什么局限？",
+    "expect": ["N-gram"]
+  },
+  {
+    "question": "Transformer 的基本单元由哪几部分组成？",
+    "expect": ["基本单元", "FFN"]
+  }
+]

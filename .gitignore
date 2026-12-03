@@ -1,0 +1,24 @@
+# ---- 依赖 ----
+node_modules/
+
+# ---- 运行产物（可重建，不入库）----
+# 本地向量索引：npm run ingest 生成；改用云端百炼检索后不需要，但本地模式还要用
+.rag-index/
+# 多轮会话与长期记忆（JSON + 记忆向量），含个人对话内容
+.agent-sessions/
+# write_note 写入的笔记
+data/notes/
+# eval / compare 生成的评测报告
+data/eval/report.json
+
+# ---- 本地缓存 ----
+# npm 缓存（受限环境下用 npm install --cache .npm-cache 时产生）
+.npm-cache/
+
+# ---- 密钥与日志 ----
+# 真实 Key 只放 .env；.env.example 会被提交
+.env
+*.log
+
+# ---- 系统 / 编辑器 ----
+.DS_Store

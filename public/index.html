@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>码忆 CodeMem · 个人助理</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">CM</span>
+      <div class="brand-text">
+        <h1>码忆 <span class="brand-en">CodeMem</span></h1>
+        <a class="repo-link" href="https://github.com/GR07/note" target="_blank" rel="noopener noreferrer">
+          <svg class="repo-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path fill="currentColor"
+              d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+          </svg>
+          <span class="repo-label">笔记仓库：</span>
+          <span class="repo-url">https://github.com/GR07/note</span>
+        </a>
+        <span id="status" class="status-warn" hidden></span>
+      </div>
+    </div>
+
+    <div class="session-bar">
+      <select id="sessions" aria-label="切换会话"></select>
+      <button id="new-session" class="ghost" type="button">新对话</button>
+      <button id="delete-session" class="ghost" type="button" title="删除当前会话">删除</button>
+    </div>
+
+    <div class="controls">
+      <label class="control">
+        召回
+        <select id="topk">
+          <option value="3" selected>3</option>
+          <option value="5">5</option>
+          <option value="6">6</option>
+          <option value="8">8</option>
+        </select>
+      </label>
+      <button id="docs-btn" class="ghost" type="button">知识库</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="chat">
+      <div class="messages" id="messages">
+        <div class="welcome" id="welcome">
+          <h2>聊点什么</h2>
+          <p>
+            我会查知识库回答专业问题，也会记住你之前说过的话。回答里的
+            <span class="cite-demo">1</span> 可以点击查看来源——可能是文档，也可能是我们之前的对话。
+          </p>
+          <div class="examples" id="examples"></div>
+        </div>
+      </div>
+
+      <form class="composer" id="composer">
+        <textarea id="input" rows="2" placeholder="例如：KV Cache 为什么不缓存Q？（Enter 发送，Shift+Enter 换行）"></textarea>
+        <button type="submit" id="send">发送</button>
+      </form>
+    </section>
+
+    <aside class="side">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="refs">引用来源</button>
+        <button type="button" class="tab" data-tab="memory">对话记忆</button>
+      </div>
+
+      <div class="panel" id="panel-refs">
+        <div class="panel-head">
+          <span id="refs-count" class="muted">—</span>
+        </div>
+        <div id="refs-list" class="cards">
+          <p class="empty">提问后，这里会列出答案引用的原文片段与历史记忆。</p>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-memory" hidden>
+        <div class="panel-head">
+          <span id="memory-stats" class="muted">还没有记忆</span>
+        </div>
+        <div class="cards">
+          <article class="card summary-card" id="memory-summary">
+            <div class="card-title">历史摘要</div>
+            <p class="card-body muted">对话变长后，我会把旧内容压缩成摘要放在这里。</p>
+          </article>
+          <div id="memory-list"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="docs-dialog" class="dialog">
+    <div class="dialog-head">
+      <h2>知识库文档</h2>
+      <button type="button" class="ghost" id="docs-close">关闭</button>
+    </div>
+    <div id="docs-list" class="docs-list"></div>
+  </dialog>
+
+  <script type="module" src="./app.js"></script>
+</body>
+
+</html>

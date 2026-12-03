@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "deepseek-scout": {
+      "transport": "inprocess",
+      "module": "mcp-servers/deepseek-scout-node.ts",
+      "timeoutMs": 60000
+    },
+    "demo": {
+      "transport": "inprocess",
+      "module": "mcp-servers/demo-tools.ts",
+      "enabled": true,
+      "timeoutMs": 10000
+    }
+  }
+}

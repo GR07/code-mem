@@ -1,0 +1,38 @@
+{
+  "name": "codemem",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "码忆 CodeMem — 可解释的 RAG 知识库问答与个人助理：文档解析 → 切块 → 向量化入库 → 混合检索 → 带引用的答案",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "ingest": "node src/cli.ts ingest",
+    "ask": "node src/cli.ts ask",
+    "serve": "node src/cli.ts serve",
+    "eval": "node src/cli.ts eval",
+    "compare": "node src/cli.ts compare",
+    "chat": "node src/cli.ts chat",
+    "sessions": "node src/cli.ts sessions",
+    "memory": "node src/cli.ts memory",
+    "mcp": "node src/cli.ts mcp",
+    "stats": "node src/cli.ts stats",
+    "test": "node --test --test-isolation=none --test-reporter=spec \"tests/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "express": "^4.21.2",
+    "mammoth": "^1.8.0",
+    "openai": "^4.77.0",
+    "unpdf": "^0.12.1"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "jsdom": "^31.0.1",
+    "typescript": "^5.8.0"
+  }
+}
