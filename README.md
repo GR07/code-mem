@@ -35,18 +35,59 @@
 
 ---
 
-## 2. 快速开始
+## 2. 运行说明
 
 **环境要求**：Node.js ≥ 24（项目直接运行 `.ts`，靠 Node 原生类型擦除，没有编译步骤）。
 
 ```powershell
-cd rag-kb
+# 打开终端，拿到项目
+git clone git@github.com:GR07/code-mem.git
+cd code-mem                      # 项目已在本机，就直接 cd 到 package.json 所在目录
+
+# 安装依赖
 npm install
-Copy-Item .env.example .env      # 填 DASHSCOPE_API_KEY（向量）和 DEEPSEEK_API_KEY（生成 + 搜索）
+
+# 复制当前目录下的示例配置文件 .env.example 一份并命名为 .env
+Copy-Item .env.example .env      # 然后填 Key，见下表
+
+# 如果连接本地需要建本地索引（RAG_RETRIEVER=local 必做）
+npm run ingest
+
+# 验证 MCP：列出配置里的服务器与工具（不是常驻进程，serve 启动时会自动连接）
+npm run mcp
+
+# 二选一：连接本地 / 云端
+npm run serve -- --retriever local      # 本地索引 → http://127.0.0.1:7801
+npm run serve -- --retriever bailian    # 云端百炼知识库 → 同一个端口
 ```
 
+`.env` 里要填的值：
+
+| 变量 | 作用 | 必填时机 |
+| --- | --- | --- |
+| `DASHSCOPE_API_KEY` | 向量化：`ingest` 建库，以及每次提问的查询向量 | 总是（离线跑通用 `RAG_PROVIDER=mock` 可免） |
+| `DEEPSEEK_API_KEY` | 生成模型 + `deepseek-scout` 联网搜索 | 总是 |
+| `BAILIAN_WORKSPACE_ID` | 百炼业务空间 ID（`llm-xxxx`） | 走云端检索时 |
+| `BAILIAN_INDEX_ID` | 百炼知识库 ID（IndexId / pipeline_id，不是应用 ID） | 走云端检索时 |
+
 > 模板默认组合：**百炼负责向量化与云端知识库检索，DeepSeek 负责生成与联网搜索**。
-> 想改回本地索引检索，把 `.env` 里的 `RAG_RETRIEVER` 改成 `local` 并执行 `npm run ingest`。
+> 注意 `.env.example` 里 `RAG_RETRIEVER=bailian`，所以**不带 `--retriever` 时默认走云端**，用不到 `.rag-index`；
+> 想默认走本地，把那一行改成 `local`，再执行一次 `npm run ingest`。
+
+### 跑指标对比
+
+```powershell
+npm run ingest
+npm run compare
+```
+
+它回答的是「两个后端差多少」，而不是「谁答得对」：同一批问题分别走本地索引与云端知识库，并排打印耗时、引用条数、top-1 是否命中同一篇文档，完整回答与指标说明写进 `data/eval/report.json`（该文件不入库）。
+
+前提与代价：
+
+- **必须有 `.rag-index`**（否则启动即报「索引不存在：.rag-index，请先执行 npm run ingest」）——先跑一次 `npm run ingest`。
+- 本地那一路在提问时要把问题**真实向量化**，所以**会真实调用百炼 embedding**（按 token 计费），必须配 `DASHSCOPE_API_KEY`；云端那一路还要 `BAILIAN_WORKSPACE_ID` / `BAILIAN_INDEX_ID` 配好。
+- 样本小且为单次运行，耗时受网络抖动影响，只能当参考，不是基准测试。
 
 ### 先离线跑通（不需要 Key）
 
@@ -268,7 +309,7 @@ res.on('close', () => {
 ## 5. 目录结构
 
 ```
-rag-kb/
+code-mem/
 ├── src/
 │   ├── cli.ts               命令行：ingest / ask / chat / sessions / serve / stats / eval / compare
 │   ├── config.ts            环境变量解析与校验（非法配置直接报错）
